@@ -1,7 +1,7 @@
-// Japanese Neural/Web Speech Audio Player (with optional MP3 override)
+// Mobile-safe Japanese Neural MP3 Player with resilient Web Speech API fallback
 (function () {
   let preferredJaVoice = null;
-  let currentAudio = null;
+  let sharedAudio = null;
   let speakSeq = 0;
 
   function loadVoices() {
@@ -19,17 +19,26 @@
     window.speechSynthesis.addEventListener("voiceschanged", loadVoices);
   }
 
+  function getSharedAudio() {
+    if (!sharedAudio) {
+      sharedAudio = new Audio();
+      sharedAudio.preload = "auto";
+      sharedAudio.playsInline = true;
+    }
+    return sharedAudio;
+  }
+
   function stopCurrent() {
-    if (currentAudio) {
+    if (sharedAudio) {
       try {
-        currentAudio.onended = null;
-        currentAudio.onerror = null;
-        currentAudio.pause();
-        currentAudio.currentTime = 0;
+        sharedAudio.onplaying = null;
+        sharedAudio.onended = null;
+        sharedAudio.onerror = null;
+        sharedAudio.pause();
+        sharedAudio.currentTime = 0;
       } catch (e) {
         // ignore
       }
-      currentAudio = null;
     }
     if ("speechSynthesis" in window) {
       try {
@@ -45,69 +54,125 @@
     stopCurrent();
   };
 
-  function speakJaFallback(text, rate, seq, onEnd) {
-    if (seq !== speakSeq || !("speechSynthesis" in window) || !text) {
+  function speakJaFallback(text, rate, seq, onStart, onEnd, onError) {
+    if (seq !== speakSeq || !text) {
       if (typeof onEnd === "function") onEnd();
       return;
     }
-    try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = "ja-JP";
-      u.rate = typeof rate === "number" ? rate : 0.96;
-      u.pitch = 1.0;
-      if (preferredJaVoice) u.voice = preferredJaVoice;
-      u.onend = () => {
-        if (seq === speakSeq && typeof onEnd === "function") onEnd();
-      };
-      u.onerror = () => {
-        if (seq === speakSeq && typeof onEnd === "function") onEnd();
-      };
-      window.speechSynthesis.speak(u);
-    } catch (e) {
+    if (!("speechSynthesis" in window)) {
+      if (typeof onError === "function") onError("이 브라우저에서는 음성을 지원하지 않아요.");
       if (typeof onEnd === "function") onEnd();
+      return;
+    }
+
+    const doSpeak = () => {
+      if (seq !== speakSeq) return;
+      try {
+        loadVoices();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "ja-JP";
+        u.rate = typeof rate === "number" ? rate : 0.95;
+        u.pitch = 1.0;
+        if (preferredJaVoice) u.voice = preferredJaVoice;
+
+        // Prevent Chrome GC from silently dropping utterance
+        window._activeJaUtterance = u;
+
+        let finished = false;
+        const done = () => {
+          if (finished) return;
+          finished = true;
+          if (seq === speakSeq && typeof onEnd === "function") onEnd();
+        };
+
+        u.onstart = () => {
+          if (seq === speakSeq && typeof onStart === "function") onStart();
+        };
+        u.onend = done;
+        u.onerror = () => {
+          if (seq === speakSeq && typeof onError === "function") {
+            onError("기기에 일본어 음성이 설치되어 있지 않아 재생에 실패했어요.");
+          }
+          done();
+        };
+
+        window.speechSynthesis.speak(u);
+      } catch (e) {
+        if (typeof onError === "function") onError("음성 재생 중 오류가 발생했어요.");
+        if (typeof onEnd === "function") onEnd();
+      }
+    };
+
+    try {
+      const wasSpeaking = window.speechSynthesis.speaking || window.speechSynthesis.pending;
+      window.speechSynthesis.cancel();
+      if (wasSpeaking) {
+        setTimeout(doSpeak, 70);
+      } else {
+        doSpeak();
+      }
+    } catch (e) {
+      doSpeak();
     }
   }
 
   window.speakJapanese = function (text, options) {
     const opts = options || {};
-    const rate = typeof opts.rate === "number" ? opts.rate : 0.96;
+    const rate = typeof opts.rate === "number" ? opts.rate : 1.0;
     const audioUrl = opts.audioUrl || null;
+    const onStart = typeof opts.onStart === "function" ? opts.onStart : null;
     const onEnd = typeof opts.onEnd === "function" ? opts.onEnd : null;
+    const onError = typeof opts.onError === "function" ? opts.onError : null;
 
     const seq = ++speakSeq;
     stopCurrent();
 
     if (audioUrl) {
-      const audio = new Audio(audioUrl);
-      audio.playbackRate = rate;
-      currentAudio = audio;
-      audio.onended = () => {
-        if (seq !== speakSeq) return;
-        currentAudio = null;
-        if (onEnd) onEnd();
+      const audio = getSharedAudio();
+      let settled = false;
+
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        if (seq === speakSeq && typeof onEnd === "function") onEnd();
       };
+
+      audio.onplaying = () => {
+        if (seq === speakSeq && onStart) onStart();
+      };
+      audio.onended = finish;
       audio.onerror = () => {
-        if (seq !== speakSeq) return;
-        currentAudio = null;
-        speakJaFallback(text, rate, seq, onEnd);
+        if (settled || seq !== speakSeq) return;
+        settled = true;
+        speakJaFallback(text, rate, seq, onStart, onEnd, onError);
       };
+
       try {
+        audio.src = audioUrl;
+        audio.playbackRate = 1.0;
+        audio.load();
         const p = audio.play();
         if (p && typeof p.catch === "function") {
-          p.catch(() => {
-            if (seq !== speakSeq) return;
-            currentAudio = null;
-            speakJaFallback(text, rate, seq, onEnd);
+          p.catch((err) => {
+            if (settled || seq !== speakSeq) return;
+            settled = true;
+            if (err && err.name === "NotAllowedError") {
+              // Autoplay blocked by mobile browser policy — don't spam error, let user tap Listen
+              if (onEnd) onEnd();
+            } else {
+              speakJaFallback(text, rate, seq, onStart, onEnd, onError);
+            }
           });
         }
       } catch (e) {
-        currentAudio = null;
-        speakJaFallback(text, rate, seq, onEnd);
+        if (!settled && seq === speakSeq) {
+          settled = true;
+          speakJaFallback(text, rate, seq, onStart, onEnd, onError);
+        }
       }
       return;
     }
 
-    speakJaFallback(text, rate, seq, onEnd);
+    speakJaFallback(text, rate, seq, onStart, onEnd, onError);
   };
 })();

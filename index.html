@@ -966,8 +966,8 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=1"></script>
-  <script src="voice.js?v=1"></script>
+  <script src="data.js?v=2"></script>
+  <script src="voice.js?v=2"></script>
   <script>
     (function () {
       const STORAGE_PROGRESS = "kotoba_recall_progress_v1";
@@ -1043,6 +1043,39 @@
         el.classList.add("show");
         clearTimeout(showToast._t);
         showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
+      }
+
+      let activeAudioBtn = null;
+      let activeAudioBtnOrigText = "";
+
+      function resetAudioBtn() {
+        if (activeAudioBtn) {
+          activeAudioBtn.textContent = activeAudioBtnOrigText;
+          activeAudioBtn = null;
+          activeAudioBtnOrigText = "";
+        }
+      }
+
+      function playSentenceAudio(sentence, slow, btn) {
+        if (!sentence) return;
+        resetAudioBtn();
+        if (btn) {
+          activeAudioBtn = btn;
+          activeAudioBtnOrigText = btn.textContent;
+          btn.textContent = slow ? "🐢 재생 중..." : "🔊 재생 중...";
+        }
+        const audioUrl = !sentence.isCustom
+          ? `audio/${sentence.id}${slow ? "_slow" : ""}.mp3`
+          : null;
+        window.speakJapanese(sentence.ja, {
+          rate: slow ? 0.72 : 0.96,
+          audioUrl,
+          onEnd: resetAudioBtn,
+          onError: (msg) => {
+            resetAudioBtn();
+            if (msg) showToast(msg);
+          }
+        });
       }
 
       function applyPrefs() {
@@ -1406,12 +1439,10 @@
           document.getElementById("revealBtn").addEventListener("click", revealAnswer);
         } else {
           stopRecallTimer();
-          document.getElementById("playNormalBtn").addEventListener("click", () => {
-            window.speakJapanese(s.ja, { rate: 0.96 });
-          });
-          document.getElementById("playSlowBtn").addEventListener("click", () => {
-            window.speakJapanese(s.ja, { rate: 0.74 });
-          });
+          const normalBtn = document.getElementById("playNormalBtn");
+          const slowBtn = document.getElementById("playSlowBtn");
+          normalBtn.addEventListener("click", () => playSentenceAudio(s, false, normalBtn));
+          slowBtn.addEventListener("click", () => playSentenceAudio(s, true, slowBtn));
           container.querySelectorAll(".rate-btn").forEach((btn) => {
             btn.addEventListener("click", () => rateCurrent(btn.dataset.rate));
           });
@@ -1425,7 +1456,8 @@
         renderStudyCard();
         const s = sessionQueue[sessionIndex].sentence;
         if (prefs.autoAudio) {
-          window.speakJapanese(s.ja, { rate: 0.96 });
+          const normalBtn = document.getElementById("playNormalBtn");
+          playSentenceAudio(s, false, normalBtn);
         }
       }
 
@@ -1560,7 +1592,8 @@
                 <div class="list-ko">${escapeHtml(s.ko)}</div>
                 <div class="list-ja jp ${maskJaInList ? "masked" : ""}" data-ja-reveal="1">${s.ruby || escapeHtml(s.ja)}</div>
                 <div class="list-actions">
-                  <button class="btn btn-secondary btn-sm" data-play="${escapeAttr(s.ja)}" type="button">🔊 듣기</button>
+                  <button class="btn btn-secondary btn-sm" data-play-id="${escapeAttr(s.id)}" type="button">🔊 듣기</button>
+                  <button class="btn btn-secondary btn-sm" data-play-slow-id="${escapeAttr(s.id)}" type="button">🐢 천천히</button>
                   <button class="btn btn-secondary btn-sm" data-drill="${escapeAttr(s.id)}" type="button">이 문장 바로 복습</button>
                   ${
                     s.isCustom
@@ -1576,8 +1609,17 @@
         container.querySelectorAll("[data-ja-reveal]").forEach((el) => {
           el.addEventListener("click", () => el.classList.toggle("masked"));
         });
-        container.querySelectorAll("[data-play]").forEach((btn) => {
-          btn.addEventListener("click", () => window.speakJapanese(btn.dataset.play, { rate: 0.96 }));
+        container.querySelectorAll("[data-play-id]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const found = allSentences().find((x) => x.id === btn.dataset.playId);
+            playSentenceAudio(found, false, btn);
+          });
+        });
+        container.querySelectorAll("[data-play-slow-id]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const found = allSentences().find((x) => x.id === btn.dataset.playSlowId);
+            playSentenceAudio(found, true, btn);
+          });
         });
         container.querySelectorAll("[data-drill]").forEach((btn) => {
           btn.addEventListener("click", () => {
@@ -1804,7 +1846,8 @@
           }
         } else if (e.key === "r" || e.key === "R") {
           if (isRevealed && sessionIndex < sessionQueue.length) {
-            window.speakJapanese(sessionQueue[sessionIndex].sentence.ja, { rate: 0.96 });
+            const normalBtn = document.getElementById("playNormalBtn");
+            playSentenceAudio(sessionQueue[sessionIndex].sentence, false, normalBtn);
           }
         } else if (isRevealed && sessionIndex < sessionQueue.length) {
           if (e.key === "1") rateCurrent("again");

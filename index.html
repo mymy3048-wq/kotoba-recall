@@ -461,6 +461,149 @@
       border-radius: 10px;
     }
 
+    /* Duolingo-style Mic & Grading */
+    .speak-zone {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .btn-mic {
+      width: 100%;
+      padding: 15px 18px;
+      border-radius: 14px;
+      border: 0;
+      background: var(--accent);
+      color: #fff;
+      font: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(200, 75, 49, 0.28);
+      transition: all 0.16s ease;
+    }
+    .btn-mic:hover { background: var(--accent-dark); }
+    .btn-mic:active { transform: scale(0.985); }
+    .btn-mic.listening {
+      background: var(--danger);
+      box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.5);
+      animation: micPulse 1.3s infinite;
+    }
+    @keyframes micPulse {
+      0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+      70% { box-shadow: 0 0 0 12px rgba(220, 38, 38, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+    }
+    .live-transcript {
+      background: var(--surface-alt);
+      border: 1px dashed var(--accent);
+      border-radius: 11px;
+      padding: 10px 13px;
+      font-size: 14.5px;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .speech-err {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .grade-card {
+      border-radius: 14px;
+      padding: 14px 15px;
+      border: 1.5px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .grade-card.perfect {
+      background: var(--ok-soft);
+      border-color: var(--ok);
+    }
+    .grade-card.close {
+      background: var(--warn-soft);
+      border-color: var(--warn);
+    }
+    .grade-card.retry {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+    }
+    .grade-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .grade-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .grade-card.perfect .grade-title { color: var(--ok); }
+    .grade-card.close .grade-title { color: var(--warn); }
+    .grade-card.retry .grade-title { color: var(--danger); }
+    .grade-score {
+      font-size: 13px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+    .grade-heard {
+      font-size: 14px;
+      background: var(--surface);
+      border-radius: 9px;
+      padding: 8px 11px;
+      color: var(--ink);
+    }
+    .grade-chunks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .g-chip {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+    }
+    .g-chip.ok {
+      border-color: var(--ok);
+      color: var(--ok);
+    }
+    .g-chip.miss {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+    .rate-btn.recommended {
+      box-shadow: 0 0 0 2.5px currentColor;
+      position: relative;
+    }
+    .rec-pill {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: currentColor;
+      color: #fff;
+      margin-bottom: 1px;
+    }
+    .rec-pill span {
+      color: var(--surface);
+    }
+
     /* Answer Reveal Section */
     .answer-box {
       border-top: 1px dashed var(--line);
@@ -966,8 +1109,8 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=2"></script>
-  <script src="voice.js?v=2"></script>
+  <script src="data.js?v=3"></script>
+  <script src="voice.js?v=3"></script>
   <script>
     (function () {
       const STORAGE_PROGRESS = "kotoba_recall_progress_v1";
@@ -998,6 +1141,12 @@
       let isRevealed = false;
       let hintLevel = 0;
       let recallTimerHandle = null;
+      let isListening = false;
+      let interimTranscript = "";
+      let speechError = "";
+      let speechGrade = null;
+      let activeListener = null;
+      let autoReplyTimer = null;
 
       function loadJson(key, fallback) {
         try {
@@ -1134,8 +1283,24 @@
           .join("");
       }
 
+      function clearSpeechState() {
+        if (autoReplyTimer) {
+          clearTimeout(autoReplyTimer);
+          autoReplyTimer = null;
+        }
+        if (activeListener) {
+          activeListener = null;
+        }
+        window.stopListening();
+        isListening = false;
+        interimTranscript = "";
+        speechError = "";
+        speechGrade = null;
+      }
+
       function buildQueue(focusSingleId) {
         stopRecallTimer();
+        clearSpeechState();
         window.stopSpeaking();
 
         let pool = allSentences();
@@ -1362,6 +1527,41 @@
             `
             : "";
 
+        const recRate = speechGrade ? speechGrade.recommendedRating : null;
+        const gradeCardHtml = speechGrade
+          ? `
+            <div class="grade-card ${speechGrade.tier}">
+              <div class="grade-head">
+                <span class="grade-title">${
+                  speechGrade.tier === "perfect" ? "🎉 " : speechGrade.tier === "close" ? "👍 " : "💪 "
+                }${escapeHtml(speechGrade.headline)}</span>
+                <span class="grade-score">${speechGrade.score}점</span>
+              </div>
+              <div class="grade-heard">
+                <span style="font-size:12px;color:var(--muted);font-weight:700;margin-right:6px;">내가 말한 문장</span>
+                <span class="jp" style="font-weight:600;">${escapeHtml(speechGrade.heard)}</span>
+              </div>
+              ${
+                speechGrade.chunkResults && speechGrade.chunkResults.length
+                  ? `
+                    <div class="grade-chunks">
+                      ${speechGrade.chunkResults
+                        .map(
+                          (c) =>
+                            `<span class="g-chip jp ${c.matched ? "ok" : "miss"}">${c.matched ? "✓" : "△"} ${escapeHtml(c.jp)}</span>`
+                        )
+                        .join("")}
+                    </div>
+                  `
+                  : ""
+              }
+              <div style="font-size:12.5px;color:var(--muted);">${escapeHtml(speechGrade.subtext)}</div>
+            </div>
+          `
+          : "";
+
+        const sttSupported = window.isSpeechRecognitionSupported && window.isSpeechRecognitionSupported();
+
         container.innerHTML = `
           <div class="card">
             <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
@@ -1387,37 +1587,75 @@
                     <span id="timerLabel" style="white-space:nowrap;">3초 능동 회상</span>
                   </div>
                   ${hintHtml}
+                  <div class="speak-zone">
+                    <button id="micBtn" class="btn-mic ${isListening ? "listening" : ""}" type="button">
+                      ${
+                        isListening
+                          ? "🔴 듣고 있어요... (말씀 후 탭하여 채점)"
+                          : "🎤 일본어로 말해보기 (발음·문장 채점)"
+                      }
+                    </button>
+                    ${
+                      isListening
+                        ? `<div class="live-transcript"><span style="font-size:12px;color:var(--accent);font-weight:700;white-space:nowrap;">인식 중</span><span id="liveTranscriptText" class="jp">${escapeHtml(interimTranscript || "일본어로 천천히 말씀해 주세요...")}</span></div>`
+                        : ""
+                    }
+                    ${speechError ? `<div class="speech-err">${escapeHtml(speechError)}</div>` : ""}
+                    ${
+                      !sttSupported
+                        ? `<div style="font-size:12px;color:var(--muted);text-align:center;">※ 현재 브라우저에서는 음성 인식이 제한될 수 있어요. Chrome/Safari에서 열어주세요.</div>`
+                        : ""
+                    }
+                  </div>
                   <div class="front-actions">
-                    <button id="hintBtn" class="btn btn-secondary" type="button">
+                    <button id="hintBtn" class="btn btn-secondary" style="flex:1;" type="button">
                       ${hintLevel === 0 ? "💡 힌트 보기" : hintLevel === 1 ? "💡 읽기 힌트 더 보기" : "💡 힌트 표시됨"}
                     </button>
-                    <button id="revealBtn" class="btn btn-primary" type="button">정답 확인하기</button>
+                    <button id="revealBtn" class="btn btn-secondary" style="flex:1;" type="button">말하기 없이 정답 보기</button>
                   </div>
                 `
                 : `
                   <div class="answer-box">
+                    ${gradeCardHtml}
+                    ${
+                      isListening
+                        ? `<div class="live-transcript"><span style="font-size:12px;color:var(--danger);font-weight:700;white-space:nowrap;">🔴 재도전</span><span id="liveTranscriptText" class="jp">${escapeHtml(interimTranscript || "다시 일본어로 말씀해 주세요...")}</span></div>`
+                        : ""
+                    }
+                    ${speechError ? `<div class="speech-err">${escapeHtml(speechError)}</div>` : ""}
+
                     <div class="ja-main jp">${s.ruby || escapeHtml(s.ja)}</div>
                     ${s.kana ? `<div class="ja-kana jp">${escapeHtml(s.kana)}</div>` : ""}
 
                     <div class="audio-row">
-                      <button id="playNormalBtn" class="btn btn-secondary btn-sm" type="button">🔊 자연 속도 듣기</button>
+                      <button id="playNormalBtn" class="btn btn-secondary btn-sm" type="button">🔊 원어민 듣기</button>
                       <button id="playSlowBtn" class="btn btn-secondary btn-sm" type="button">🐢 천천히 듣기</button>
+                      <button id="retryMicBtn" class="btn btn-secondary btn-sm" type="button" style="border-color:var(--accent);color:var(--accent);">
+                        ${isListening ? "🔴 채점하기" : "🎤 다시 말해보기"}
+                      </button>
                     </div>
 
                     ${chunksHtml}
                     ${nuanceHtml}
 
-                    <div class="rate-prompt">이 문장을 스스로 자연스럽게 떠올렸나요?</div>
+                    <div class="rate-prompt">${
+                      speechGrade
+                        ? "채점 결과를 바탕으로 복습 상태를 선택해 주세요"
+                        : "이 문장을 스스로 자연스럽게 떠올렸나요?"
+                    }</div>
                     <div class="rate-grid">
-                      <button class="rate-btn again" data-rate="again" type="button">
+                      <button class="rate-btn again ${recRate === "again" ? "recommended" : ""}" data-rate="again" type="button">
+                        ${recRate === "again" ? `<span class="rec-pill"><span>추천</span></span>` : ""}
                         <span class="rate-title">❌ 못 외웠어요</span>
                         <span class="rate-sub">잠시 뒤 즉시 재출제</span>
                       </button>
-                      <button class="rate-btn hard" data-rate="hard" type="button">
+                      <button class="rate-btn hard ${recRate === "hard" ? "recommended" : ""}" data-rate="hard" type="button">
+                        ${recRate === "hard" ? `<span class="rec-pill"><span>추천</span></span>` : ""}
                         <span class="rate-title">🤔 애매해요</span>
                         <span class="rate-sub">오늘 다시 복습</span>
                       </button>
-                      <button class="rate-btn good" data-rate="good" type="button">
+                      <button class="rate-btn good ${recRate === "good" ? "recommended" : ""}" data-rate="good" type="button">
+                        ${recRate === "good" ? `<span class="rec-pill"><span>추천</span></span>` : ""}
                         <span class="rate-title">✅ 외웠어요</span>
                         <span class="rate-sub">${nextGoodDays}일 뒤 복습</span>
                       </button>
@@ -1429,7 +1667,8 @@
         `;
 
         if (!isRevealed) {
-          startRecallTimer();
+          if (!isListening) startRecallTimer();
+          document.getElementById("micBtn").addEventListener("click", () => toggleSpeakCheck(s));
           document.getElementById("hintBtn").addEventListener("click", () => {
             if (hintLevel < 2) {
               hintLevel += 1;
@@ -1441,17 +1680,74 @@
           stopRecallTimer();
           const normalBtn = document.getElementById("playNormalBtn");
           const slowBtn = document.getElementById("playSlowBtn");
+          const retryMicBtn = document.getElementById("retryMicBtn");
           normalBtn.addEventListener("click", () => playSentenceAudio(s, false, normalBtn));
           slowBtn.addEventListener("click", () => playSentenceAudio(s, true, slowBtn));
+          retryMicBtn.addEventListener("click", () => toggleSpeakCheck(s));
           container.querySelectorAll(".rate-btn").forEach((btn) => {
             btn.addEventListener("click", () => rateCurrent(btn.dataset.rate));
           });
         }
       }
 
+      function toggleSpeakCheck(sentence) {
+        if (isListening && activeListener) {
+          activeListener.stop();
+          return;
+        }
+        stopRecallTimer();
+        window.stopSpeaking();
+        speechError = "";
+        interimTranscript = "";
+
+        const listener = window.startJapaneseListening({
+          onStart: () => {
+            isListening = true;
+            renderStudyCard();
+          },
+          onInterim: (text) => {
+            interimTranscript = text;
+            const liveEl = document.getElementById("liveTranscriptText");
+            if (liveEl) liveEl.textContent = text;
+          },
+          onResult: (alternatives) => {
+            isListening = false;
+            activeListener = null;
+            speechGrade = window.gradeJapaneseSpeech(alternatives, sentence);
+            isRevealed = true;
+            renderStudyCard();
+
+            // Duolingo-style: grade first, then speak the native Japanese answer back!
+            if (prefs.autoAudio) {
+              if (autoReplyTimer) clearTimeout(autoReplyTimer);
+              autoReplyTimer = setTimeout(() => {
+                autoReplyTimer = null;
+                const normalBtn = document.getElementById("playNormalBtn");
+                playSentenceAudio(sentence, false, normalBtn);
+              }, 450);
+            }
+          },
+          onEmpty: () => {
+            isListening = false;
+            activeListener = null;
+            speechError = "목소리가 인식되지 않았어요. 마이크 버튼을 누르고 다시 말씀해 주세요.";
+            renderStudyCard();
+          },
+          onError: (msg) => {
+            isListening = false;
+            activeListener = null;
+            speechError = msg;
+            renderStudyCard();
+          }
+        });
+
+        activeListener = listener;
+      }
+
       function revealAnswer() {
         if (isRevealed || sessionIndex >= sessionQueue.length) return;
         stopRecallTimer();
+        clearSpeechState();
         isRevealed = true;
         renderStudyCard();
         const s = sessionQueue[sessionIndex].sentence;
@@ -1463,6 +1759,7 @@
 
       function rateCurrent(rating) {
         if (sessionIndex >= sessionQueue.length) return;
+        clearSpeechState();
         window.stopSpeaking();
         const item = sessionQueue[sessionIndex];
         const s = item.sentence;
@@ -1644,6 +1941,7 @@
 
       function switchTab(tab) {
         activeTab = tab;
+        clearSpeechState();
         window.stopSpeaking();
         document.querySelectorAll(".nav-btn").forEach((b) => {
           b.classList.toggle("active", b.dataset.tab === tab);

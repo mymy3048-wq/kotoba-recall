@@ -1,0 +1,15 @@
+{
+  "name": "코토바 리콜 (Kotoba Recall) — 자연스러운 일본어 문장 암기·복습",
+  "short_name": "코토바 리콜",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#c84b31",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

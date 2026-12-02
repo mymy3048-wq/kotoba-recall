@@ -1,0 +1,1824 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>코토바 리콜 — 자연스러운 일상 일본어 문장 암기·복습</title>
+  <meta name="description" content="능동 회상(Active Recall)과 간격 반복(SRS), 의미 덩어리 분할로 자연스러운 일상 일본어 문장을 체화하고 못 외운 문장만 집중 복습하는 웹 앱." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#c84b31" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" />
+  <style>
+    :root {
+      --bg: #f6f4f0;
+      --surface: #ffffff;
+      --surface-alt: #fbfaf8;
+      --ink: #18181b;
+      --muted: #64748b;
+      --line: #e5e0d8;
+      --accent: #c84b31;
+      --accent-dark: #a63a23;
+      --accent-soft: #fdf0ec;
+      --indigo: #2b4c7e;
+      --indigo-soft: #eef3fa;
+      --ok: #15803d;
+      --ok-soft: #ecfdf3;
+      --warn: #b45309;
+      --warn-soft: #fef6e4;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --shadow: 0 2px 12px rgba(24, 24, 27, 0.05);
+      --radius: 16px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111317;
+        --surface: #191d24;
+        --surface-alt: #1f242d;
+        --ink: #f4f4f5;
+        --muted: #9ca3af;
+        --line: #2a303c;
+        --accent: #e06d53;
+        --accent-dark: #c8553b;
+        --accent-soft: #2e1b17;
+        --indigo: #7aa2f7;
+        --indigo-soft: #1a2234;
+        --ok: #4ade80;
+        --ok-soft: #13291d;
+        --warn: #fbbf24;
+        --warn-soft: #2b2111;
+        --danger: #f87171;
+        --danger-soft: #2d1619;
+        --shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+        color-scheme: dark;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "IBM Plex Sans KR", "Noto Sans JP", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 16px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .jp {
+      font-family: "Noto Sans JP", "IBM Plex Sans KR", sans-serif;
+    }
+    ruby rt {
+      font-size: 0.52em;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    body.hide-furigana ruby rt {
+      display: none;
+    }
+
+    .wrap {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 16px 16px 96px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header */
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 18px;
+      flex-shrink: 0;
+      font-family: "Noto Sans JP", sans-serif;
+    }
+    .brand-title {
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .top-toggles {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill-toggle {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+    .pill-toggle.active {
+      background: var(--indigo-soft);
+      border-color: var(--indigo);
+      color: var(--indigo);
+    }
+
+    /* Navigation Tabs */
+    .nav {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 4px;
+      gap: 4px;
+      box-shadow: var(--shadow);
+    }
+    .nav-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 9px 6px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .nav-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .nav-badge {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-weight: 700;
+    }
+    .nav-btn.active .nav-badge {
+      background: rgba(255, 255, 255, 0.24);
+      color: #fff;
+    }
+
+    /* Stats Strip */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 11px 12px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+      text-align: left;
+      font: inherit;
+      color: inherit;
+    }
+    .stat-card:hover {
+      border-color: var(--accent);
+    }
+    .stat-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .stat-value {
+      font-size: 21px;
+      font-weight: 700;
+      line-height: 1.25;
+      margin-top: 2px;
+    }
+    .stat-value.danger { color: var(--danger); }
+    .stat-value.ok { color: var(--ok); }
+    .stat-value.accent { color: var(--accent); }
+
+    /* Mode & Category Chips */
+    .mode-bar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .mode-chip {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .mode-chip.active {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+    .mode-chip.weak-highlight.active {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+
+    .cat-scroll {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .cat-scroll::-webkit-scrollbar { display: none; }
+    .cat-chip {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 5px 11px;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .cat-chip.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* Main Flashcard */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .meta-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tag {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--line);
+      color: var(--muted);
+    }
+    .tag.polite {
+      background: var(--indigo-soft);
+      border-color: transparent;
+      color: var(--indigo);
+    }
+    .tag.casual {
+      background: var(--warn-soft);
+      border-color: transparent;
+      color: var(--warn);
+    }
+    .tag.srs-weak {
+      background: var(--danger-soft);
+      border-color: transparent;
+      color: var(--danger);
+    }
+    .tag.srs-ok {
+      background: var(--ok-soft);
+      border-color: transparent;
+      color: var(--ok);
+    }
+    .tag.requeue {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .queue-pos {
+      font-size: 12.5px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 5px;
+      background: var(--line);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .situation-box {
+      font-size: 13px;
+      color: var(--muted);
+      background: var(--surface-alt);
+      border-left: 3px solid var(--accent);
+      padding: 8px 12px;
+      border-radius: 0 10px 10px 0;
+    }
+
+    .prompt-ko {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.45;
+      color: var(--ink);
+    }
+
+    /* Active Recall Timer */
+    .recall-timer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .timer-bar {
+      flex: 1;
+      height: 6px;
+      background: var(--line);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .timer-bar-fill {
+      height: 100%;
+      background: var(--indigo);
+      width: 100%;
+      transform-origin: left center;
+      transition: width 0.1s linear;
+    }
+
+    /* Hint Area */
+    .hint-box {
+      background: var(--indigo-soft);
+      color: var(--indigo);
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 14px;
+      font-weight: 500;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .hint-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      opacity: 0.85;
+    }
+
+    .front-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      padding: 12px 16px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.14s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      flex: 1;
+    }
+    .btn-primary:hover { background: var(--accent-dark); }
+    .btn-secondary {
+      background: var(--surface-alt);
+      color: var(--ink);
+    }
+    .btn-sm {
+      font-size: 13px;
+      padding: 7px 11px;
+      border-radius: 10px;
+    }
+
+    /* Answer Reveal Section */
+    .answer-box {
+      border-top: 1px dashed var(--line);
+      padding-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      animation: fadeIn 0.2s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .ja-main {
+      font-size: 25px;
+      font-weight: 700;
+      line-height: 1.7;
+      color: var(--ink);
+      letter-spacing: 0.01em;
+    }
+    .ja-kana {
+      font-size: 13.5px;
+      color: var(--muted);
+      margin-top: -8px;
+    }
+
+    .audio-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    /* Chunking Breakdown */
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+    .chunks-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chunk-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .chunk-jp {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .chunk-role {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .chunk-gloss {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Natural Japanese Point */
+    .nuance-panel {
+      background: var(--surface-alt);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 13.5px;
+    }
+    .avoid-row {
+      background: var(--danger-soft);
+      border-radius: 9px;
+      padding: 8px 11px;
+      color: var(--ink);
+    }
+    .avoid-bad {
+      color: var(--danger);
+      font-weight: 700;
+      text-decoration: line-through;
+      margin-right: 6px;
+    }
+    .nuance-tip {
+      color: var(--ink);
+      line-height: 1.55;
+    }
+
+    /* SRS Self-Check Buttons */
+    .rate-prompt {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 2px;
+    }
+    .rate-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .rate-btn {
+      border: 1.5px solid var(--line);
+      background: var(--surface);
+      border-radius: 13px;
+      padding: 12px 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font: inherit;
+      transition: all 0.14s ease;
+    }
+    .rate-btn:active { transform: scale(0.97); }
+    .rate-title {
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .rate-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .rate-btn.again {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .rate-btn.hard {
+      border-color: var(--warn);
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+    .rate-btn.good {
+      border-color: var(--ok);
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+
+    /* Empty / Complete Card */
+    .empty-card {
+      text-align: center;
+      padding: 36px 20px;
+      align-items: center;
+    }
+    .empty-icon {
+      font-size: 40px;
+      line-height: 1;
+    }
+    .empty-title {
+      font-size: 19px;
+      font-weight: 700;
+    }
+    .empty-desc {
+      font-size: 14px;
+      color: var(--muted);
+      max-width: 420px;
+    }
+
+    /* List View */
+    .list-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .search-row {
+      display: flex;
+      gap: 8px;
+    }
+    .input {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 11px;
+      padding: 10px 13px;
+      font: inherit;
+      font-size: 14.5px;
+    }
+    .input:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: -1px;
+    }
+    textarea.input {
+      resize: vertical;
+      min-height: 74px;
+    }
+
+    .sentence-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .list-item {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: var(--shadow);
+    }
+    .list-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .list-ko {
+      font-weight: 700;
+      font-size: 15.5px;
+    }
+    .list-ja {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--indigo);
+      transition: filter 0.2s ease;
+    }
+    .list-ja.masked {
+      filter: blur(7px);
+      user-select: none;
+      cursor: pointer;
+    }
+    .list-ja.masked:hover {
+      filter: blur(3px);
+    }
+    .list-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    /* Form View */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .form-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .form-help {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* Method Info Accordion */
+    details.method-box {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px 15px;
+      font-size: 13.5px;
+    }
+    details.method-box summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--ink);
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    details.method-box summary::-webkit-details-marker { display: none; }
+    .method-grid {
+      margin-top: 10px;
+      display: grid;
+      gap: 8px;
+      color: var(--muted);
+    }
+    .method-grid strong { color: var(--ink); }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--ink);
+      color: var(--bg);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 100;
+      white-space: nowrap;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .kbd-hint {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    @media (max-width: 520px) {
+      .kbd-hint { display: none; }
+      .prompt-ko { font-size: 19px; }
+      .ja-main { font-size: 21px; }
+      .form-row-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Header -->
+    <header class="top">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">語</div>
+        <div>
+          <div class="brand-title">코토바 리콜</div>
+          <div class="brand-sub">자연스러운 일본어 문장 암기·복습</div>
+        </div>
+      </div>
+      <div class="top-toggles">
+        <button id="toggleFurigana" class="pill-toggle active" type="button" title="한자 위에 히라가나 읽기 표시">후리가나 ON</button>
+        <button id="toggleAutoAudio" class="pill-toggle active" type="button" title="정답 공개 시 자동 일본어 발음">자동발음 ON</button>
+      </div>
+    </header>
+
+    <!-- Navigation -->
+    <nav class="nav" aria-label="메인 메뉴">
+      <button class="nav-btn active" data-tab="study" type="button">
+        암기·복습 <span id="navDueBadge" class="nav-badge" hidden>0</span>
+      </button>
+      <button class="nav-btn" data-tab="list" type="button">
+        문장 목록
+      </button>
+      <button class="nav-btn" data-tab="custom" type="button">
+        + 내 문장
+      </button>
+    </nav>
+
+    <!-- ==================== TAB 1: STUDY ==================== -->
+    <section id="tab-study" class="tab-panel" style="display:flex;flex-direction:column;gap:14px;">
+      <!-- Dashboard Stats -->
+      <div class="stats">
+        <button class="stat-card" id="statDueBtn" type="button">
+          <div class="stat-label">오늘 복습할 문장</div>
+          <div class="stat-value accent" id="statDue">0</div>
+        </button>
+        <button class="stat-card" id="statWeakBtn" type="button">
+          <div class="stat-label">못 외운 문장</div>
+          <div class="stat-value danger" id="statWeak">0</div>
+        </button>
+        <button class="stat-card" id="statMasteredBtn" type="button">
+          <div class="stat-label">외운 문장</div>
+          <div class="stat-value ok" id="statMastered">0 / 0</div>
+        </button>
+      </div>
+
+      <!-- Mode Selector -->
+      <div class="mode-bar" role="group" aria-label="학습 모드">
+        <button class="mode-chip active" data-mode="smart" type="button">오늘의 복습 (SRS)</button>
+        <button class="mode-chip weak-highlight" data-mode="weak" type="button">못 외운 문장만 집중</button>
+        <button class="mode-chip" data-mode="all" type="button">전체 순회</button>
+      </div>
+
+      <!-- Category Filter -->
+      <div class="cat-scroll" id="studyCategories" aria-label="카테고리 필터"></div>
+
+      <!-- Study Card -->
+      <div id="studyCardContainer"></div>
+
+      <div class="kbd-hint">단축키: Space(정답 확인) · H(힌트) · R(다시 듣기) · 1(못 외움) · 2(애매함) · 3(외움)</div>
+
+      <!-- Science-backed Memory Guide -->
+      <details class="method-box">
+        <summary>
+          <span>이 앱에 적용된 효과적인 일본어 암기 원리</span>
+          <span style="font-size:12px;color:var(--muted);">펼쳐보기 ▾</span>
+        </summary>
+        <div class="method-grid">
+          <div><strong>1. 능동 회상 (Active Recall):</strong> 일본어를 먼저 보지 않고, 상황과 한국어 뜻을 보고 3초 안에 입으로 직접 떠올려야 기억 회로가 강해집니다.</div>
+          <div><strong>2. 세션 내 즉시 재출제 + 간격 반복 (SRS):</strong> '못 외웠어요'를 누른 문장은 같은 세션에서 2~3문제 뒤에 바로 다시 나오고, 외운 문장은 망각 곡선(1일 → 3일 → 7일 → 14일 → 30일)에 맞춰 자동 복습됩니다.</div>
+          <div><strong>3. 의미 덩어리 분할 (Chunking):</strong> 일본어 특유의 조사·쿠션어·어미를 文節(문절) 단위로 쪼개어 직역투를 피하고 원어민 리듬 그대로 암기합니다.</div>
+        </div>
+      </details>
+    </section>
+
+    <!-- ==================== TAB 2: LIST ==================== -->
+    <section id="tab-list" class="tab-panel" hidden style="display:flex;flex-direction:column;gap:12px;">
+      <div class="list-controls">
+        <div class="search-row">
+          <input id="listSearch" class="input" type="search" placeholder="한국어 뜻 또는 일본어 문장 검색..." />
+          <button id="toggleMaskJa" class="btn btn-secondary btn-sm" type="button" style="white-space:nowrap;">일본어 가리기</button>
+        </div>
+        <div class="cat-scroll" id="listStatusFilters">
+          <button class="cat-chip active" data-status="all" type="button">전체</button>
+          <button class="cat-chip" data-status="weak" type="button">❌ 못 외운 문장</button>
+          <button class="cat-chip" data-status="hard" type="button">🤔 애매함</button>
+          <button class="cat-chip" data-status="mastered" type="button">✅ 외움</button>
+          <button class="cat-chip" data-status="new" type="button">미학습</button>
+          <button class="cat-chip" data-status="custom" type="button">⭐ 내 문장</button>
+        </div>
+      </div>
+      <div id="sentenceList" class="sentence-list"></div>
+    </section>
+
+    <!-- ==================== TAB 3: CUSTOM SENTENCE ==================== -->
+    <section id="tab-custom" class="tab-panel" hidden style="display:flex;flex-direction:column;gap:14px;">
+      <form id="customForm" class="card">
+        <div>
+          <div style="font-size:18px;font-weight:700;">내가 외우고 싶은 일본어 문장 추가</div>
+          <div style="font-size:13px;color:var(--muted);margin-top:2px;">드라마·유튜브·실생활에서 만난 문장을 등록하면 바로 암기·복습 큐에 들어갑니다.</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cKo">한국어 뜻 *</label>
+          <input id="cKo" class="input" type="text" required placeholder="예: 잠깐만 기다려 줄래?" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cJa">일본어 문장 *</label>
+          <input id="cJa" class="input jp" type="text" required placeholder="예: ちょっと待っててくれる？" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cKana">히라가나 읽기 (선택)</label>
+          <input id="cKana" class="input jp" type="text" placeholder="예: ちょっと まってて くれる？" />
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="cCategory">카테고리</label>
+            <select id="cCategory" class="input">
+              <option value="custom">내 문장</option>
+              <option value="cafe">카페·식당</option>
+              <option value="daily">일상·스몰토크</option>
+              <option value="plans">약속·연락</option>
+              <option value="polite">부탁·거절·배려</option>
+              <option value="work">직장·협업</option>
+              <option value="reaction">감정·리액션</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="cRegister">말투</label>
+            <select id="cRegister" class="input">
+              <option value="정중체">정중체 (です/ます)</option>
+              <option value="반말">반말 (タメ口)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cSituation">상황 맥락 (선택)</label>
+          <input id="cSituation" class="input" type="text" placeholder="예: 친구에게 잠깐 기다려 달라고 부탁할 때" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cChunks">의미 덩어리 분할 (선택 — '/'로 구분)</label>
+          <input id="cChunks" class="input jp" type="text" placeholder="예: ちょっと / 待ってて / くれる？" />
+          <div class="form-help">슬래시(/)로 끊어 입력하면 복습할 때 청크 카드로 자동 표시됩니다.</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cNote">자연스러운 표현 포인트 / 메모 (선택)</label>
+          <textarea id="cNote" class="input" placeholder="예: 待ってくれる보다 待っててくれる(待っていてくれる)가 회화에서 훨씬 자연스럽다."></textarea>
+        </div>
+
+        <button class="btn btn-primary" type="submit">문장 저장하고 바로 복습 큐에 넣기</button>
+      </form>
+
+      <div class="card">
+        <div style="font-size:15px;font-weight:700;">학습 기록 및 내 문장 관리</div>
+        <div style="font-size:13px;color:var(--muted);">모든 암기 기록과 추가한 문장은 현재 브라우저에 자동 저장됩니다. 다른 기기로 옮기려면 백업 파일을 사용하세요.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="exportBtn" class="btn btn-secondary btn-sm" type="button">백업 파일 내보내기 (JSON)</button>
+          <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+            백업 불러오기
+            <input id="importInput" type="file" accept="application/json" hidden />
+          </label>
+          <button id="resetProgressBtn" class="btn btn-secondary btn-sm" type="button" style="color:var(--danger);">암기 기록 초기화</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="data.js?v=1"></script>
+  <script src="voice.js?v=1"></script>
+  <script>
+    (function () {
+      const STORAGE_PROGRESS = "kotoba_recall_progress_v1";
+      const STORAGE_CUSTOM = "kotoba_recall_custom_v1";
+      const STORAGE_PREFS = "kotoba_recall_prefs_v1";
+
+      // SRS intervals in days for boxes 0..5
+      // Box 0: unmemorized (immediate), Box 1: hard (same day / 10min), Box 2: 1d, Box 3: 3d, Box 4: 7d, Box 5: 14d, Box 6: 30d
+      const BOX_INTERVAL_DAYS = [0, 0, 1, 3, 7, 14, 30];
+      const BOX_LABELS = ["다시 암기", "애매함", "1단계 · 1일", "2단계 · 3일", "3단계 · 7일", "4단계 · 14일", "마스터 · 30일"];
+
+      let progress = loadJson(STORAGE_PROGRESS, {});
+      let customSentences = loadJson(STORAGE_CUSTOM, []);
+      let prefs = Object.assign({ furigana: true, autoAudio: true }, loadJson(STORAGE_PREFS, {}));
+
+      let activeTab = "study";
+      let studyMode = "smart"; // smart | weak | all
+      let selectedCategory = "all";
+      let listStatusFilter = "all";
+      let maskJaInList = false;
+
+      // Active study session state
+      let sessionQueue = [];
+      let sessionIndex = 0;
+      let sessionReviewed = 0;
+      let sessionMasteredCount = 0;
+      let sessionWeakCount = 0;
+      let isRevealed = false;
+      let hintLevel = 0;
+      let recallTimerHandle = null;
+
+      function loadJson(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+      function saveJson(key, val) {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch (e) {
+          // ignore storage quota errors
+        }
+      }
+
+      function allSentences() {
+        return [...(window.APP_DATA.sentences || []), ...customSentences];
+      }
+
+      function getRecord(id) {
+        return progress[id] || null;
+      }
+
+      function isDue(id) {
+        const r = getRecord(id);
+        if (!r) return false;
+        return Date.now() >= (r.nextReview || 0);
+      }
+
+      function getStatus(id) {
+        const r = getRecord(id);
+        if (!r) return "new";
+        if (r.lastRating === "again" || r.box === 0) return "weak";
+        if (r.lastRating === "hard" || r.box === 1) return "hard";
+        return "mastered";
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
+      }
+
+      function applyPrefs() {
+        document.body.classList.toggle("hide-furigana", !prefs.furigana);
+        const fBtn = document.getElementById("toggleFurigana");
+        fBtn.classList.toggle("active", prefs.furigana);
+        fBtn.textContent = prefs.furigana ? "후리가나 ON" : "후리가나 OFF";
+
+        const aBtn = document.getElementById("toggleAutoAudio");
+        aBtn.classList.toggle("active", prefs.autoAudio);
+        aBtn.textContent = prefs.autoAudio ? "자동발음 ON" : "자동발음 OFF";
+      }
+
+      function updateDashboardStats() {
+        const all = allSentences();
+        let weakCount = 0;
+        let dueCount = 0;
+        let masteredCount = 0;
+
+        all.forEach((s) => {
+          const st = getStatus(s.id);
+          if (st === "weak" || st === "hard") weakCount += 1;
+          if (st === "mastered") masteredCount += 1;
+          if (st === "weak" || st === "hard" || isDue(s.id)) dueCount += 1;
+        });
+
+        // If nothing reviewed yet, count new cards up to 10 as today's goal
+        const newCount = all.filter((s) => getStatus(s.id) === "new").length;
+        const todayTarget = dueCount > 0 ? dueCount : Math.min(10, newCount);
+
+        document.getElementById("statDue").textContent = todayTarget + "문장";
+        document.getElementById("statWeak").textContent = weakCount + "문장";
+        document.getElementById("statMastered").textContent = `${masteredCount} / ${all.length}`;
+
+        const badge = document.getElementById("navDueBadge");
+        if (weakCount > 0) {
+          badge.textContent = weakCount;
+          badge.hidden = false;
+        } else {
+          badge.hidden = true;
+        }
+      }
+
+      function buildCategories() {
+        const container = document.getElementById("studyCategories");
+        const cats = [
+          { id: "all", label: "전체" },
+          ...window.APP_DATA.categories,
+          ...(customSentences.length ? [{ id: "custom", label: `⭐ 내 문장 (${customSentences.length})` }] : [])
+        ];
+        container.innerHTML = cats
+          .map(
+            (c) =>
+              `<button class="cat-chip ${selectedCategory === c.id ? "active" : ""}" data-cat="${c.id}" type="button">${escapeHtml(c.label)}</button>`
+          )
+          .join("");
+      }
+
+      function buildQueue(focusSingleId) {
+        stopRecallTimer();
+        window.stopSpeaking();
+
+        let pool = allSentences();
+        if (focusSingleId) {
+          const found = pool.find((s) => s.id === focusSingleId);
+          sessionQueue = found ? [{ sentence: found, requeued: false }] : [];
+          sessionIndex = 0;
+          sessionReviewed = 0;
+          sessionMasteredCount = 0;
+          sessionWeakCount = 0;
+          isRevealed = false;
+          hintLevel = 0;
+          renderStudyCard();
+          return;
+        }
+
+        if (selectedCategory !== "all") {
+          pool = pool.filter((s) => s.category === selectedCategory);
+        }
+
+        if (studyMode === "weak") {
+          pool = pool.filter((s) => {
+            const st = getStatus(s.id);
+            return st === "weak" || st === "hard";
+          });
+          // Put "weak" (again) before "hard"
+          pool.sort((a, b) => {
+            const sa = getStatus(a.id) === "weak" ? 0 : 1;
+            const sb = getStatus(b.id) === "weak" ? 0 : 1;
+            return sa - sb;
+          });
+        } else if (studyMode === "smart") {
+          // Priority: 1. weak/again, 2. hard, 3. due SRS, 4. new (up to 10 new per session)
+          const weak = pool.filter((s) => getStatus(s.id) === "weak");
+          const hard = pool.filter((s) => getStatus(s.id) === "hard");
+          const due = pool.filter((s) => getStatus(s.id) === "mastered" && isDue(s.id));
+          const fresh = pool.filter((s) => getStatus(s.id) === "new").slice(0, 10);
+          pool = [...weak, ...hard, ...due, ...fresh];
+        }
+
+        sessionQueue = pool.map((s) => ({ sentence: s, requeued: false }));
+        sessionIndex = 0;
+        sessionReviewed = 0;
+        sessionMasteredCount = 0;
+        sessionWeakCount = 0;
+        isRevealed = false;
+        hintLevel = 0;
+        renderStudyCard();
+      }
+
+      function stopRecallTimer() {
+        if (recallTimerHandle) {
+          clearInterval(recallTimerHandle);
+          recallTimerHandle = null;
+        }
+      }
+
+      function startRecallTimer() {
+        stopRecallTimer();
+        const fill = document.getElementById("timerFill");
+        const label = document.getElementById("timerLabel");
+        if (!fill || !label) return;
+        const totalMs = 3000;
+        const start = Date.now();
+        fill.style.width = "100%";
+        label.textContent = "3초 능동 회상 — 입으로 먼저 말해보세요";
+
+        recallTimerHandle = setInterval(() => {
+          const elapsed = Date.now() - start;
+          const remain = Math.max(0, totalMs - elapsed);
+          const pct = (remain / totalMs) * 100;
+          fill.style.width = pct + "%";
+          if (remain <= 0) {
+            stopRecallTimer();
+            label.textContent = "떠올려 보셨나요? 정답을 확인해 보세요!";
+          }
+        }, 60);
+      }
+
+      function getCategoryLabel(catId) {
+        if (catId === "custom") return "내 문장";
+        const found = window.APP_DATA.categories.find((c) => c.id === catId);
+        return found ? found.label : "일상";
+      }
+
+      function renderStudyCard() {
+        const container = document.getElementById("studyCardContainer");
+        updateDashboardStats();
+
+        if (!sessionQueue.length) {
+          const isWeakMode = studyMode === "weak";
+          container.innerHTML = `
+            <div class="card empty-card">
+              <div class="empty-icon">${isWeakMode ? "🎉" : "✨"}</div>
+              <div class="empty-title">${isWeakMode ? "못 외운 문장이 하나도 없어요!" : "오늘 복습할 문장을 모두 끝냈어요!"}</div>
+              <div class="empty-desc">
+                ${
+                  isWeakMode
+                    ? "학습 중 '못 외웠어요' 또는 '애매해요'로 체크한 문장이 이곳에 모여 집중 복습할 수 있습니다."
+                    : "훌륭해요! 망각 곡선에 따라 다음 복습 시점에 자동으로 다시 추천해 드립니다."
+                }
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px;">
+                <button class="btn btn-primary btn-sm" id="switchAllBtn" type="button">전체 문장 다시 연습하기</button>
+                <button class="btn btn-secondary btn-sm" id="goCustomBtn" type="button">+ 새 문장 직접 추가</button>
+              </div>
+            </div>
+          `;
+          document.getElementById("switchAllBtn").addEventListener("click", () => {
+            setStudyMode("all");
+          });
+          document.getElementById("goCustomBtn").addEventListener("click", () => {
+            switchTab("custom");
+          });
+          return;
+        }
+
+        if (sessionIndex >= sessionQueue.length) {
+          const allWeakNow = allSentences().filter((s) => {
+            const st = getStatus(s.id);
+            return st === "weak" || st === "hard";
+          }).length;
+
+          container.innerHTML = `
+            <div class="card empty-card">
+              <div class="empty-icon">👏</div>
+              <div class="empty-title">이번 세션을 완료했어요!</div>
+              <div class="empty-desc">
+                총 <strong>${sessionReviewed}회</strong> 회상 체크 완료 · 외움 <strong>${sessionMasteredCount}</strong> · 다시 암기 <strong>${sessionWeakCount}</strong>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px;">
+                ${
+                  allWeakNow > 0
+                    ? `<button class="btn btn-primary btn-sm" id="retryWeakBtn" type="button">못 외운 문장 ${allWeakNow}개 바로 복습</button>`
+                    : `<button class="btn btn-primary btn-sm" id="restartSmartBtn" type="button">새 복습 세션 시작</button>`
+                }
+                <button class="btn btn-secondary btn-sm" id="goListBtn" type="button">전체 문장 목록 보기</button>
+              </div>
+            </div>
+          `;
+          const retryWeakBtn = document.getElementById("retryWeakBtn");
+          if (retryWeakBtn) {
+            retryWeakBtn.addEventListener("click", () => setStudyMode("weak"));
+          }
+          const restartSmartBtn = document.getElementById("restartSmartBtn");
+          if (restartSmartBtn) {
+            restartSmartBtn.addEventListener("click", () => buildQueue());
+          }
+          document.getElementById("goListBtn").addEventListener("click", () => switchTab("list"));
+          return;
+        }
+
+        const item = sessionQueue[sessionIndex];
+        const s = item.sentence;
+        const rec = getRecord(s.id);
+        const box = rec ? rec.box : 0;
+        const st = getStatus(s.id);
+        const pct = Math.round(((sessionIndex + (isRevealed ? 0.5 : 0)) / sessionQueue.length) * 100);
+
+        const nextGoodBox = Math.min(BOX_INTERVAL_DAYS.length - 1, Math.max(2, box + 1));
+        const nextGoodDays = BOX_INTERVAL_DAYS[nextGoodBox];
+
+        const srsBadgeClass = st === "weak" ? "srs-weak" : st === "mastered" ? "srs-ok" : "";
+        const srsBadgeText = rec ? BOX_LABELS[Math.min(box, BOX_LABELS.length - 1)] : "신규 문장";
+
+        let hintHtml = "";
+        if (!isRevealed && hintLevel >= 1) {
+          const hint1 = s.hint || (s.ja.slice(0, Math.min(4, s.ja.length)) + "…");
+          const hint2 = s.kana || (s.chunks && s.chunks.length ? s.chunks.map((c) => c.jp[0] + "…").join(" / ") : s.ja.slice(0, Math.ceil(s.ja.length / 2)) + "…");
+          hintHtml = `
+            <div class="hint-box">
+              <div class="hint-label">힌트 1 · 문장 골격</div>
+              <div class="jp">${escapeHtml(hint1)}</div>
+              ${
+                hintLevel >= 2
+                  ? `<div class="hint-label" style="margin-top:6px;">힌트 2 · 읽기(히라가나)</div><div class="jp">${escapeHtml(hint2)}</div>`
+                  : ""
+              }
+            </div>
+          `;
+        }
+
+        const chunksHtml =
+          s.chunks && s.chunks.length
+            ? `
+              <div>
+                <div class="section-title">의미 덩어리 분할 (Chunking)</div>
+                <div class="chunks-grid">
+                  ${s.chunks
+                    .map(
+                      (c) => `
+                        <div class="chunk-card">
+                          <span class="chunk-role">${escapeHtml(c.role || "청크")}</span>
+                          <span class="chunk-jp jp">${escapeHtml(c.jp)}</span>
+                          ${c.gloss ? `<span class="chunk-gloss">${escapeHtml(c.gloss)}</span>` : ""}
+                        </div>
+                      `
+                    )
+                    .join("")}
+                </div>
+              </div>
+            `
+            : "";
+
+        const nuanceHtml =
+          s.avoidLiteral || s.nuanceNote
+            ? `
+              <div>
+                <div class="section-title">자연스러운 일본어 포인트</div>
+                <div class="nuance-panel">
+                  ${
+                    s.avoidLiteral
+                      ? `
+                        <div class="avoid-row">
+                          <div><span class="avoid-bad jp">✕ ${escapeHtml(s.avoidLiteral.awkward)}</span> <span style="font-size:12px;color:var(--danger);font-weight:700;">어색한 직역</span></div>
+                          <div style="margin-top:4px;">${escapeHtml(s.avoidLiteral.why)}</div>
+                        </div>
+                      `
+                      : ""
+                  }
+                  ${s.nuanceNote ? `<div class="nuance-tip">💡 ${escapeHtml(s.nuanceNote)}</div>` : ""}
+                </div>
+              </div>
+            `
+            : "";
+
+        container.innerHTML = `
+          <div class="card">
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+            <div class="card-meta">
+              <div class="meta-left">
+                <span class="tag">${escapeHtml(getCategoryLabel(s.category))}</span>
+                <span class="tag ${s.register === "반말" ? "casual" : "polite"}">${escapeHtml(s.register || "정중체")}</span>
+                <span class="tag ${srsBadgeClass}">${escapeHtml(srsBadgeText)}</span>
+                ${item.requeued ? `<span class="tag requeue">방금 틀린 문장 재도전</span>` : ""}
+              </div>
+              <span class="queue-pos">${sessionIndex + 1} / ${sessionQueue.length}</span>
+            </div>
+
+            ${s.situation ? `<div class="situation-box">상황: ${escapeHtml(s.situation)}</div>` : ""}
+
+            <div class="prompt-ko">${escapeHtml(s.ko)}</div>
+
+            ${
+              !isRevealed
+                ? `
+                  <div class="recall-timer">
+                    <div class="timer-bar"><div id="timerFill" class="timer-bar-fill"></div></div>
+                    <span id="timerLabel" style="white-space:nowrap;">3초 능동 회상</span>
+                  </div>
+                  ${hintHtml}
+                  <div class="front-actions">
+                    <button id="hintBtn" class="btn btn-secondary" type="button">
+                      ${hintLevel === 0 ? "💡 힌트 보기" : hintLevel === 1 ? "💡 읽기 힌트 더 보기" : "💡 힌트 표시됨"}
+                    </button>
+                    <button id="revealBtn" class="btn btn-primary" type="button">정답 확인하기</button>
+                  </div>
+                `
+                : `
+                  <div class="answer-box">
+                    <div class="ja-main jp">${s.ruby || escapeHtml(s.ja)}</div>
+                    ${s.kana ? `<div class="ja-kana jp">${escapeHtml(s.kana)}</div>` : ""}
+
+                    <div class="audio-row">
+                      <button id="playNormalBtn" class="btn btn-secondary btn-sm" type="button">🔊 자연 속도 듣기</button>
+                      <button id="playSlowBtn" class="btn btn-secondary btn-sm" type="button">🐢 천천히 듣기</button>
+                    </div>
+
+                    ${chunksHtml}
+                    ${nuanceHtml}
+
+                    <div class="rate-prompt">이 문장을 스스로 자연스럽게 떠올렸나요?</div>
+                    <div class="rate-grid">
+                      <button class="rate-btn again" data-rate="again" type="button">
+                        <span class="rate-title">❌ 못 외웠어요</span>
+                        <span class="rate-sub">잠시 뒤 즉시 재출제</span>
+                      </button>
+                      <button class="rate-btn hard" data-rate="hard" type="button">
+                        <span class="rate-title">🤔 애매해요</span>
+                        <span class="rate-sub">오늘 다시 복습</span>
+                      </button>
+                      <button class="rate-btn good" data-rate="good" type="button">
+                        <span class="rate-title">✅ 외웠어요</span>
+                        <span class="rate-sub">${nextGoodDays}일 뒤 복습</span>
+                      </button>
+                    </div>
+                  </div>
+                `
+            }
+          </div>
+        `;
+
+        if (!isRevealed) {
+          startRecallTimer();
+          document.getElementById("hintBtn").addEventListener("click", () => {
+            if (hintLevel < 2) {
+              hintLevel += 1;
+              renderStudyCard();
+            }
+          });
+          document.getElementById("revealBtn").addEventListener("click", revealAnswer);
+        } else {
+          stopRecallTimer();
+          document.getElementById("playNormalBtn").addEventListener("click", () => {
+            window.speakJapanese(s.ja, { rate: 0.96 });
+          });
+          document.getElementById("playSlowBtn").addEventListener("click", () => {
+            window.speakJapanese(s.ja, { rate: 0.74 });
+          });
+          container.querySelectorAll(".rate-btn").forEach((btn) => {
+            btn.addEventListener("click", () => rateCurrent(btn.dataset.rate));
+          });
+        }
+      }
+
+      function revealAnswer() {
+        if (isRevealed || sessionIndex >= sessionQueue.length) return;
+        stopRecallTimer();
+        isRevealed = true;
+        renderStudyCard();
+        const s = sessionQueue[sessionIndex].sentence;
+        if (prefs.autoAudio) {
+          window.speakJapanese(s.ja, { rate: 0.96 });
+        }
+      }
+
+      function rateCurrent(rating) {
+        if (sessionIndex >= sessionQueue.length) return;
+        window.stopSpeaking();
+        const item = sessionQueue[sessionIndex];
+        const s = item.sentence;
+        const prev = getRecord(s.id) || { box: 0, reviews: 0, lapses: 0 };
+        const now = Date.now();
+        const DAY = 24 * 60 * 60 * 1000;
+
+        let nextBox = prev.box;
+        let nextReview = now;
+        let lapses = prev.lapses || 0;
+
+        if (rating === "again") {
+          nextBox = 0;
+          nextReview = now;
+          lapses += 1;
+          sessionWeakCount += 1;
+
+          // In-session spaced re-queue (insert 2~3 cards later so user actively recalls it again!)
+          const insertPos = Math.min(sessionQueue.length, sessionIndex + 3);
+          sessionQueue.splice(insertPos, 0, { sentence: s, requeued: true });
+          showToast("못 외운 문장으로 저장됨 · 잠시 뒤 다시 출제돼요!");
+        } else if (rating === "hard") {
+          nextBox = 1;
+          nextReview = now + 10 * 60 * 1000; // 10 min later
+          sessionWeakCount += 1;
+          showToast("애매한 문장으로 표시됨 · 복습 큐에 유지됩니다.");
+        } else if (rating === "good") {
+          nextBox = Math.min(BOX_INTERVAL_DAYS.length - 1, Math.max(2, prev.box + 1));
+          const days = BOX_INTERVAL_DAYS[nextBox];
+          nextReview = now + days * DAY;
+          sessionMasteredCount += 1;
+          showToast(`외움 완료! ${days}일 뒤에 복습 알림이 뜹니다.`);
+        }
+
+        progress[s.id] = {
+          box: nextBox,
+          nextReview,
+          lastRating: rating,
+          lastReviewed: now,
+          reviews: (prev.reviews || 0) + 1,
+          lapses
+        };
+        saveJson(STORAGE_PROGRESS, progress);
+
+        sessionReviewed += 1;
+        sessionIndex += 1;
+        isRevealed = false;
+        hintLevel = 0;
+        renderStudyCard();
+      }
+
+      function setStudyMode(mode) {
+        studyMode = mode;
+        document.querySelectorAll(".mode-chip").forEach((b) => {
+          b.classList.toggle("active", b.dataset.mode === mode);
+        });
+        buildQueue();
+      }
+
+      function formatNextReview(rec) {
+        if (!rec) return "미학습";
+        if (rec.box === 0) return "즉시 복습 필요";
+        const diff = rec.nextReview - Date.now();
+        if (diff <= 0) return "오늘 복습 대상";
+        const hours = Math.round(diff / (60 * 60 * 1000));
+        if (hours < 24) return `약 ${Math.max(1, hours)}시간 뒤 복습`;
+        const days = Math.round(diff / (24 * 60 * 60 * 1000));
+        return `${days}일 뒤 복습`;
+      }
+
+      function renderList() {
+        const container = document.getElementById("sentenceList");
+        const q = (document.getElementById("listSearch").value || "").trim().toLowerCase();
+        let list = allSentences();
+
+        if (listStatusFilter === "weak") {
+          list = list.filter((s) => getStatus(s.id) === "weak");
+        } else if (listStatusFilter === "hard") {
+          list = list.filter((s) => getStatus(s.id) === "hard");
+        } else if (listStatusFilter === "mastered") {
+          list = list.filter((s) => getStatus(s.id) === "mastered");
+        } else if (listStatusFilter === "new") {
+          list = list.filter((s) => getStatus(s.id) === "new");
+        } else if (listStatusFilter === "custom") {
+          list = list.filter((s) => s.isCustom);
+        }
+
+        if (q) {
+          list = list.filter(
+            (s) =>
+              s.ko.toLowerCase().includes(q) ||
+              s.ja.toLowerCase().includes(q) ||
+              (s.kana && s.kana.toLowerCase().includes(q)) ||
+              (s.situation && s.situation.toLowerCase().includes(q))
+          );
+        }
+
+        if (!list.length) {
+          container.innerHTML = `
+            <div class="card empty-card">
+              <div class="empty-icon">🔍</div>
+              <div class="empty-title">조건에 맞는 문장이 없어요</div>
+              <div class="empty-desc">필터를 바꾸거나 '+ 내 문장' 탭에서 원하는 문장을 직접 추가해 보세요.</div>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = list
+          .map((s) => {
+            const st = getStatus(s.id);
+            const rec = getRecord(s.id);
+            const badgeText =
+              st === "weak" ? "❌ 못 외움" : st === "hard" ? "🤔 애매함" : st === "mastered" ? "✅ 외움" : "미학습";
+            const badgeClass = st === "weak" ? "srs-weak" : st === "mastered" ? "srs-ok" : "";
+            return `
+              <div class="list-item">
+                <div class="list-item-top">
+                  <div class="meta-left">
+                    <span class="tag">${escapeHtml(getCategoryLabel(s.category))}</span>
+                    <span class="tag ${s.register === "반말" ? "casual" : "polite"}">${escapeHtml(s.register || "정중체")}</span>
+                    <span class="tag ${badgeClass}">${badgeText}</span>
+                    ${s.isCustom ? `<span class="tag">⭐ 내 문장</span>` : ""}
+                  </div>
+                  <span style="font-size:11.5px;color:var(--muted);">${escapeHtml(formatNextReview(rec))}</span>
+                </div>
+                <div class="list-ko">${escapeHtml(s.ko)}</div>
+                <div class="list-ja jp ${maskJaInList ? "masked" : ""}" data-ja-reveal="1">${s.ruby || escapeHtml(s.ja)}</div>
+                <div class="list-actions">
+                  <button class="btn btn-secondary btn-sm" data-play="${escapeAttr(s.ja)}" type="button">🔊 듣기</button>
+                  <button class="btn btn-secondary btn-sm" data-drill="${escapeAttr(s.id)}" type="button">이 문장 바로 복습</button>
+                  ${
+                    s.isCustom
+                      ? `<button class="btn btn-secondary btn-sm" data-delete="${escapeAttr(s.id)}" type="button" style="color:var(--danger);">삭제</button>`
+                      : ""
+                  }
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        container.querySelectorAll("[data-ja-reveal]").forEach((el) => {
+          el.addEventListener("click", () => el.classList.toggle("masked"));
+        });
+        container.querySelectorAll("[data-play]").forEach((btn) => {
+          btn.addEventListener("click", () => window.speakJapanese(btn.dataset.play, { rate: 0.96 }));
+        });
+        container.querySelectorAll("[data-drill]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            switchTab("study");
+            buildQueue(btn.dataset.drill);
+          });
+        });
+        container.querySelectorAll("[data-delete]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.delete;
+            customSentences = customSentences.filter((x) => x.id !== id);
+            delete progress[id];
+            saveJson(STORAGE_CUSTOM, customSentences);
+            saveJson(STORAGE_PROGRESS, progress);
+            buildCategories();
+            updateDashboardStats();
+            renderList();
+            showToast("내 문장이 삭제되었습니다.");
+          });
+        });
+      }
+
+      function switchTab(tab) {
+        activeTab = tab;
+        window.stopSpeaking();
+        document.querySelectorAll(".nav-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.tab === tab);
+        });
+        document.getElementById("tab-study").hidden = tab !== "study";
+        document.getElementById("tab-list").hidden = tab !== "list";
+        document.getElementById("tab-custom").hidden = tab !== "custom";
+
+        if (tab === "list") renderList();
+        if (tab === "study") {
+          updateDashboardStats();
+          if (!sessionQueue.length) buildQueue();
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+      function escapeAttr(str) {
+        return escapeHtml(str);
+      }
+
+      // Event Listeners
+      document.querySelectorAll(".nav-btn").forEach((btn) => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById("toggleFurigana").addEventListener("click", () => {
+        prefs.furigana = !prefs.furigana;
+        saveJson(STORAGE_PREFS, prefs);
+        applyPrefs();
+      });
+
+      document.getElementById("toggleAutoAudio").addEventListener("click", () => {
+        prefs.autoAudio = !prefs.autoAudio;
+        saveJson(STORAGE_PREFS, prefs);
+        applyPrefs();
+      });
+
+      document.querySelectorAll(".mode-chip").forEach((btn) => {
+        btn.addEventListener("click", () => setStudyMode(btn.dataset.mode));
+      });
+
+      document.getElementById("statDueBtn").addEventListener("click", () => setStudyMode("smart"));
+      document.getElementById("statWeakBtn").addEventListener("click", () => setStudyMode("weak"));
+      document.getElementById("statMasteredBtn").addEventListener("click", () => {
+        listStatusFilter = "mastered";
+        document.querySelectorAll("#listStatusFilters .cat-chip").forEach((c) => {
+          c.classList.toggle("active", c.dataset.status === "mastered");
+        });
+        switchTab("list");
+      });
+
+      document.getElementById("studyCategories").addEventListener("click", (e) => {
+        const btn = e.target.closest(".cat-chip");
+        if (!btn) return;
+        selectedCategory = btn.dataset.cat;
+        buildCategories();
+        buildQueue();
+      });
+
+      document.getElementById("listStatusFilters").addEventListener("click", (e) => {
+        const btn = e.target.closest(".cat-chip");
+        if (!btn) return;
+        listStatusFilter = btn.dataset.status;
+        document.querySelectorAll("#listStatusFilters .cat-chip").forEach((c) => {
+          c.classList.toggle("active", c === btn);
+        });
+        renderList();
+      });
+
+      document.getElementById("listSearch").addEventListener("input", renderList);
+
+      document.getElementById("toggleMaskJa").addEventListener("click", (e) => {
+        maskJaInList = !maskJaInList;
+        e.target.textContent = maskJaInList ? "일본어 보이기" : "일본어 가리기";
+        renderList();
+      });
+
+      // Custom Sentence Form
+      document.getElementById("customForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const ko = document.getElementById("cKo").value.trim();
+        const ja = document.getElementById("cJa").value.trim();
+        const kana = document.getElementById("cKana").value.trim();
+        const category = document.getElementById("cCategory").value;
+        const register = document.getElementById("cRegister").value;
+        const situation = document.getElementById("cSituation").value.trim();
+        const rawChunks = document.getElementById("cChunks").value.trim();
+        const nuanceNote = document.getElementById("cNote").value.trim();
+
+        if (!ko || !ja) return;
+
+        const chunks = rawChunks
+          ? rawChunks
+              .split("/")
+              .map((part) => part.trim())
+              .filter(Boolean)
+              .map((jp, idx) => ({ jp, role: `청크 ${idx + 1}`, gloss: "" }))
+          : [];
+
+        const newItem = {
+          id: "custom-" + Date.now(),
+          category,
+          register,
+          situation: situation || "직접 등록한 문장",
+          ko,
+          ja,
+          ruby: escapeHtml(ja),
+          kana,
+          hint: chunks.length ? chunks[0].jp + "…" : ja.slice(0, 4) + "…",
+          chunks,
+          nuanceNote,
+          isCustom: true
+        };
+
+        customSentences.unshift(newItem);
+        saveJson(STORAGE_CUSTOM, customSentences);
+        e.target.reset();
+        buildCategories();
+        updateDashboardStats();
+        showToast("새 문장이 저장되었습니다! 바로 연습해 보세요.");
+        switchTab("study");
+        buildQueue(newItem.id);
+      });
+
+      // Backup & Reset
+      document.getElementById("exportBtn").addEventListener("click", () => {
+        const payload = {
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          progress,
+          customSentences
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `kotoba-recall-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast("백업 파일을 다운로드했습니다.");
+      });
+
+      document.getElementById("importInput").addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || "{}"));
+            if (parsed.progress && typeof parsed.progress === "object") {
+              progress = parsed.progress;
+              saveJson(STORAGE_PROGRESS, progress);
+            }
+            if (Array.isArray(parsed.customSentences)) {
+              customSentences = parsed.customSentences;
+              saveJson(STORAGE_CUSTOM, customSentences);
+            }
+            buildCategories();
+            updateDashboardStats();
+            buildQueue();
+            showToast("백업 데이터를 복원했습니다!");
+          } catch (err) {
+            showToast("올바른 백업 파일이 아닙니다.");
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = "";
+      });
+
+      document.getElementById("resetProgressBtn").addEventListener("click", () => {
+        if (!confirm("모든 암기·복습 기록을 초기화할까요? (추가한 내 문장은 유지됩니다)")) return;
+        progress = {};
+        saveJson(STORAGE_PROGRESS, progress);
+        updateDashboardStats();
+        buildQueue();
+        showToast("암기 기록이 초기화되었습니다.");
+      });
+
+      // Keyboard Shortcuts
+      document.addEventListener("keydown", (e) => {
+        if (activeTab !== "study") return;
+        if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+
+        if (e.code === "Space" || e.code === "Enter") {
+          if (!isRevealed && sessionIndex < sessionQueue.length) {
+            e.preventDefault();
+            revealAnswer();
+          }
+        } else if (e.key === "h" || e.key === "H") {
+          if (!isRevealed && hintLevel < 2) {
+            hintLevel += 1;
+            renderStudyCard();
+          }
+        } else if (e.key === "r" || e.key === "R") {
+          if (isRevealed && sessionIndex < sessionQueue.length) {
+            window.speakJapanese(sessionQueue[sessionIndex].sentence.ja, { rate: 0.96 });
+          }
+        } else if (isRevealed && sessionIndex < sessionQueue.length) {
+          if (e.key === "1") rateCurrent("again");
+          if (e.key === "2") rateCurrent("hard");
+          if (e.key === "3") rateCurrent("good");
+        }
+      });
+
+      // Init
+      applyPrefs();
+      buildCategories();
+      updateDashboardStats();
+      buildQueue();
+    })();
+  </script>
+</body>
+</html>
